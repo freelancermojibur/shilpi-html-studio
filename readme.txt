@@ -3,7 +3,7 @@ Contributors: shilpibuilder
 Tags: html, static site, importer, visual builder
 Requires at least: 6.4
 Requires PHP: 8.0
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,10 @@ Only administrators with unfiltered HTML access can manage packages. Import only
 With the Shilpi MCP server switched on, connected AI assistants get seven tools (manage_html_packages, html_package_staging, html_package_audit, html_package_page, html_package_files, html_package_structure, html_package_dynamic) and the shilpi-html-studio skill. Set a project brief, locked files and elements, and the AI permission level for each package under Shilpi > HTML Studio > AI instructions.
 
 == Changelog ==
+
+= 1.4.0 =
+
+* A new look for the HTML Studio screen in the Shilpi colours: a teal header, a quiet tab rail, soft cards, tables without boxes, filled fields and one clear main button per row.
 
 = 1.3.0 =
 

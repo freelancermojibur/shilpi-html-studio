@@ -4,7 +4,7 @@
  * Plugin URI:        https://shilpibuilder.com/
  * Update URI:        https://shilpibuilder.com/plugins/shilpi-html-studio
  * Description:       Import, stage, audit, visually edit, render and export complete static HTML projects without ever editing the uploaded files. Includes MCP tools and an AI skill for Shilpi.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Shilpi
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SHILPI_HTML_STUDIO_VERSION', '1.3.0' );
+define( 'SHILPI_HTML_STUDIO_VERSION', '1.4.0' );
 define( 'SHILPI_HTML_STUDIO_FILE', __FILE__ );
 define( 'SHILPI_HTML_STUDIO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SHILPI_HTML_STUDIO_URL', plugin_dir_url( __FILE__ ) );

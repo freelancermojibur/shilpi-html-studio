@@ -1,5 +1,14 @@
 # Shilpi HTML Studio changelog
 
+## 1.4.0
+
+- Admin screen redesigned in the Shilpi palette (teal and marigold): cards are
+  told apart by tone and a soft shadow instead of outlines, tables lose their
+  box and stripes and keep one hairline between rows, fields are filled with a
+  ring only while focused, the main action in a row is the only filled
+  button, and the tabs sit in a rail with the current one as a white pill.
+  CSS only; no markup or behaviour changed.
+
 ## 1.3.0
 
 - Menus: `Shilpi_HTML_Studio_Dynamic::bind_menu()` and the MCP action

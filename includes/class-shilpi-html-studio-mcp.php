@@ -203,7 +203,55 @@ final class Shilpi_HTML_Studio_MCP {
 			'callback'   => array( __CLASS__, 'structure' ),
 		);
 
+		$tools['html_package_dynamic'] = array(
+			'definition' => array(
+				'title'       => 'Make static parts of a package page dynamic',
+				'description' => "Turn sample content in an imported page into live WordPress content, without hand-editing the body.\n\nActions: detect (finds repeated blocks such as blog or product cards, with a suggested field map; on a single-post design also the fields of the post), bind_loop (selector of the repeated block: the first copy becomes the template for every entry, the other copies beside it are removed, and the block lists real entries), bind_fields (put the current post's fields into a single-post design).\n\nquery for bind_loop: { post_type, count, category, tag, orderby, order, offset } or { inherit: true } on the posts archive design, which then lists whatever WordPress is showing (blog, category, search).\n\nmap: field => where it goes inside the block. Fields: title, url, image, image_alt, date, excerpt, author, terms, content, or any Shilpi token in braces such as {post:meta:price} or {post:terms:genre}. A value is a selector (tag, .class, #id, spaces for \"inside\"), with @attribute for an attribute: { \"title\": \"h3 a\", \"url\": \"a@href\", \"image\": \"img@src\", \"date\": \".post-date\" }. Leave map out to use the suggested one. Always dry_run: true first and show the diff. Every write returns a receipt for rollback; the uploaded file is never changed.",
+				'inputSchema' => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'action'   => array( 'type' => 'string', 'enum' => array( 'detect', 'bind_loop', 'bind_fields' ) ),
+						'page_id'  => array( 'type' => 'integer' ),
+						'selector' => array( 'type' => 'string', 'description' => 'bind_loop: the repeated block, from detect.' ),
+						'query'    => array( 'type' => 'object', 'description' => 'bind_loop: what to list.' ),
+						'map'      => array( 'type' => 'object', 'description' => 'Field => target inside the block.' ),
+						'dry_run'  => array( 'type' => 'boolean', 'default' => false ),
+					),
+					'required'             => array( 'action', 'page_id' ),
+					'additionalProperties' => false,
+				),
+				'annotations' => self::annotations( false ),
+			),
+			'callback'   => array( __CLASS__, 'dynamic' ),
+		);
+
 		return $tools;
+	}
+
+	/** html_package_dynamic. */
+	public static function dynamic( array $args ) {
+		$guard = self::guard();
+		if ( is_wp_error( $guard ) ) {
+			return $guard;
+		}
+
+		$page_id = absint( $args['page_id'] ?? 0 );
+		$options = array(
+			'dry_run' => ! empty( $args['dry_run'] ),
+			'via'     => 'mcp',
+		);
+		$map     = isset( $args['map'] ) && is_array( $args['map'] ) ? $args['map'] : array();
+
+		switch ( sanitize_key( (string) ( $args['action'] ?? '' ) ) ) {
+			case 'detect':
+				return Shilpi_HTML_Studio_Dynamic::detect( $page_id );
+			case 'bind_loop':
+				return Shilpi_HTML_Studio_Dynamic::bind_loop( $page_id, (string) ( $args['selector'] ?? '' ), isset( $args['query'] ) && is_array( $args['query'] ) ? $args['query'] : array(), $map, $options );
+			case 'bind_fields':
+				return Shilpi_HTML_Studio_Dynamic::bind_fields( $page_id, $map, $options );
+		}
+
+		return new WP_Error( 'shilpi_html_action', 'Unknown action.', array( 'status' => 400 ) );
 	}
 
 	/** Capability gate shared by every tool. */

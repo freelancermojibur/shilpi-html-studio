@@ -645,6 +645,8 @@ final class Shilpi_HTML_Studio_Staging {
 		$temporary = '';
 
 		if ( ! $diff['unchanged'] ) {
+			// wp_tempnam() lives in an admin file that a REST or MCP request has not loaded.
+			require_once ABSPATH . 'wp-admin/includes/file.php';
 			$temporary = wp_tempnam( 'shilpi-html-staged.zip' );
 			$zip       = new ZipArchive();
 			if ( ! $temporary || true !== $zip->open( $temporary, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {

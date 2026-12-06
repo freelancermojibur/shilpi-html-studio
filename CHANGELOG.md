@@ -1,5 +1,29 @@
 # Shilpi HTML Studio changelog
 
+## 1.2.0
+
+- New MCP tool `html_package_dynamic` and `Shilpi_HTML_Studio_Dynamic`:
+  `detect` finds repeated blocks of sample content with a suggested field map;
+  `bind_loop` keeps the first copy as the design of every entry, removes the
+  other copies and lists real posts or any public content type
+  (`query: { inherit: true }` on the posts archive design follows whatever
+  WordPress is showing); `bind_fields` puts the current post's fields into a
+  single-post design. A map names where each field goes, with `@attribute` for
+  attributes, and takes any Shilpi token in braces for custom fields. Saves go
+  through the normal body update, so locks, the AI permission level, the diff
+  and the rollback receipt apply.
+- Dynamic routes: the posts archive design now also serves category, tag, date
+  and author archives and post search results. The check compared the
+  `post_type` query variable with "post"; it is an empty string on those
+  pages, so they fell through to the theme's fallback.
+- Dynamic routes: a page standing in for a post or an archive gets that
+  post's or archive's document title, not the template's sample `<title>`.
+- When the site's Shilpi header or footer template replaces the package's
+  own, that template's Page CSS is printed in the head.
+- Fixed: staging or importing a ZIP through the MCP tools (base64, or any
+  request outside wp-admin) died with "Call to undefined function
+  wp_tempnam()".
+
 ## 1.1.0
 
 - New principle: uploaded files are never edited. Changes live in staging,

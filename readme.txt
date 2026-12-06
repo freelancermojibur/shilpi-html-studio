@@ -3,7 +3,7 @@ Contributors: shilpibuilder
 Tags: html, static site, importer, visual builder
 Requires at least: 6.4
 Requires PHP: 8.0
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,9 +27,16 @@ Only administrators with unfiltered HTML access can manage packages. Import only
 
 == AI and MCP ==
 
-With the Shilpi MCP server switched on, connected AI assistants get six tools (manage_html_packages, html_package_staging, html_package_audit, html_package_page, html_package_files, html_package_structure) and the shilpi-html-studio skill. Set a project brief, locked files and elements, and the AI permission level for each package under Shilpi > HTML Studio > AI instructions.
+With the Shilpi MCP server switched on, connected AI assistants get seven tools (manage_html_packages, html_package_staging, html_package_audit, html_package_page, html_package_files, html_package_structure, html_package_dynamic) and the shilpi-html-studio skill. Set a project brief, locked files and elements, and the AI permission level for each package under Shilpi > HTML Studio > AI instructions.
 
 == Changelog ==
+
+= 1.2.0 =
+
+* New MCP tool `html_package_dynamic`: finds repeated blocks of sample content (blog cards, product tiles) and turns one into a live list of posts or any content type; puts the current post's fields into a single-post design. A field map says where the title, link, image, date and custom fields go, so an AI agent no longer rewrites the page body by hand.
+* A page used as the design of every post or of the blog now gets that post's or archive's document title instead of the template's sample title.
+* When the site's Shilpi header or footer template takes the place of the package's own, its CSS is printed too.
+* Fixed: importing or staging a ZIP through an AI tool failed with "Call to undefined function wp_tempnam()".
 
 = 1.1.0 =
 

@@ -143,12 +143,39 @@ class Shilpi_HTML_Packages {
 		}
 	}
 
+	/**
+	 * Whether WordPress is showing a list of blog posts: the blog itself, a
+	 * category, tag, date or author archive, or search results.
+	 *
+	 * The post_type query variable is an empty string on these, not "post",
+	 * so comparing it with "post" sent every category and tag page to the
+	 * theme's plain fallback instead of the package's blog design.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return bool
+	 */
+	private static function is_post_listing() {
+		if ( is_home() || is_category() || is_tag() || is_date() || is_author() ) {
+			return true;
+		}
+
+		$type = get_query_var( 'post_type' );
+		$type = is_array( $type ) ? ( 1 === count( $type ) ? (string) reset( $type ) : 'mixed' ) : (string) $type;
+
+		if ( is_search() ) {
+			return in_array( $type, array( '', 'post', 'any' ), true );
+		}
+
+		return is_post_type_archive( 'post' ) || ( is_archive() && 'post' === $type );
+	}
+
 	/** Let a package page supply the document shell for real post routes. */
 	public static function dynamic_route_context( $context ) {
 		$route = '';
 		if ( is_404() ) {
 			$route = 'notfound';
-		} elseif ( is_home() || ( is_archive() && 'post' === get_query_var( 'post_type', 'post' ) ) ) {
+		} elseif ( self::is_post_listing() ) {
 			$route = 'archive-post';
 		} elseif ( is_singular( 'post' ) ) {
 			$route = 'single-post';
@@ -342,6 +369,8 @@ class Shilpi_HTML_Packages {
 			$html = self::rewrite_page_links( $html, $file, $pages );
 
 			$html = Shilpi_HTML_Studio_Store::apply_page_head( $html, $page_id );
+			$html = self::apply_route_title( $html, $page_id );
+			$html = self::inject_template_css( $html );
 
 			$form_count = 0;
 			if ( class_exists( 'Shilpi_Forms' ) && Shilpi_Forms::enabled() ) {
@@ -600,6 +629,7 @@ class Shilpi_HTML_Packages {
 		$footer_id = Shilpi_Templates::get_footer_id( (int) $page_id );
 
 		if ( $header_id ) {
+			self::$printed_templates[] = (int) $header_id;
 			$header = self::resolved_template_html( $header_id );
 			$body = (string) preg_replace_callback(
 				'#\A[\s\S]*?</header\s*>#i',
@@ -617,6 +647,7 @@ class Shilpi_HTML_Packages {
 		}
 
 		if ( $footer_id ) {
+			self::$printed_templates[] = (int) $footer_id;
 			$footer = self::resolved_template_html( $footer_id );
 			$body = (string) preg_replace_callback(
 				'#<footer\b[^>]*>[\s\S]*?</footer\s*>#i',
@@ -634,6 +665,73 @@ class Shilpi_HTML_Packages {
 		}
 
 		return $body;
+	}
+
+	/**
+	 * Header and footer templates that took the place of the package's own.
+	 *
+	 * @since 1.2.0
+	 * @var int[]
+	 */
+	private static $printed_templates = array();
+
+	/**
+	 * Print the Page CSS of the Shilpi header and footer templates that were
+	 * put into this page. Without it the site header arrives on a package
+	 * page with no styling at all.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $html Document.
+	 * @return string
+	 */
+	private static function inject_template_css( $html ) {
+		$css = '';
+
+		foreach ( array_unique( self::$printed_templates ) as $template_id ) {
+			$css .= class_exists( 'Shilpi' ) ? (string) Shilpi::get_page_css( $template_id ) : '';
+		}
+
+		if ( '' === trim( $css ) || ! class_exists( 'Shilpi_Sanitizer' ) ) {
+			return $html;
+		}
+
+		$style = '<style id="shilpi-package-templates">' . Shilpi_Sanitizer::sanitize_css( $css ) . '</style>';
+		$count = 0;
+		$html  = (string) preg_replace( '#</head\s*>#i', $style . "\n</head>", $html, 1, $count );
+
+		return $html;
+	}
+
+	/**
+	 * Give a real post, or the blog, its own document title.
+	 *
+	 * A page used as the design of every post keeps the `<title>` of the
+	 * template's sample article otherwise, on every post of the site.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $html    Document.
+	 * @param int    $page_id The package page supplying the design.
+	 * @return string
+	 */
+	private static function apply_route_title( $html, $page_id ) {
+		// Only when the page stands in for something else: a post, an archive.
+		if ( is_404() || ( is_singular() && (int) get_queried_object_id() === (int) $page_id ) || is_page( $page_id ) ) {
+			return $html;
+		}
+
+		if ( ! is_singular() && ! is_home() && ! is_archive() && ! is_search() ) {
+			return $html;
+		}
+
+		$title = wp_get_document_title();
+
+		if ( '' === trim( (string) $title ) ) {
+			return $html;
+		}
+
+		return (string) preg_replace( '#<title\b[^>]*>.*?</title>#is', '<title>' . esc_html( $title ) . '</title>', $html, 1 );
 	}
 
 	/** Resolve dynamic placeholders in one assigned template. */
@@ -1401,6 +1499,8 @@ class Shilpi_HTML_Packages {
 			return new WP_Error( 'shilpi_html_zip_missing', __( 'This server cannot create ZIP packages.', 'shilpi-html-studio' ) );
 		}
 
+		// wp_tempnam() lives in an admin file that a REST or MCP request has not loaded.
+		require_once ABSPATH . 'wp-admin/includes/file.php';
 		$temp = wp_tempnam( 'shilpi-html-package.zip' );
 		$zip  = new ZipArchive();
 		if ( ! $temp || true !== $zip->open( $temp, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {

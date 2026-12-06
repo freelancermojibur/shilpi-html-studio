@@ -57,6 +57,8 @@ final class Shilpi_HTML_Studio_Service {
 			if ( false === $data || strlen( $data ) > self::MAX_INLINE_BYTES ) {
 				return new WP_Error( 'shilpi_html_source', __( 'The base64 data is invalid or larger than 30 MB. Upload the ZIP to the Media Library and pass attachment_id instead.', 'shilpi-html-studio' ), array( 'status' => 400 ) );
 			}
+			// wp_tempnam() lives in an admin file that a REST or MCP request has not loaded.
+			require_once ABSPATH . 'wp-admin/includes/file.php';
 			$temporary = wp_tempnam( 'shilpi-html-inline.zip' );
 			file_put_contents( $temporary, $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary upload.
 			return array( 'path' => $temporary, 'name' => sanitize_file_name( (string) ( $args['filename'] ?? 'package.zip' ) ), 'temporary' => true );

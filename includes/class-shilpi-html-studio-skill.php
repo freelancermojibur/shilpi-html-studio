@@ -142,8 +142,25 @@ A direct `manage_html_packages import` is only for "import it exactly as is".
 - Title, description, noindex: `html_package_page set_meta` (the file's own
   `<title>` stays untouched).
 - Routes: `set_route` with `front`, `notfound` (404 design; the page may then
-  be private), `archive-post` (blog list) or `single-post` (post design;
-  use Shilpi tokens such as `{post:title}` and `data-shilpi-loop` inside it).
+  be private), `archive-post` (blog list) or `single-post` (post design).
+- Sample content into live content: `html_package_dynamic`, never by cutting
+  the body by hand.
+  - `detect` on the page lists its repeated blocks (three blog cards, six
+    product tiles) with a suggested field map.
+  - `bind_loop` with the block's selector and a `query`
+    (`{ post_type: "post", count: 3 }`) keeps the first copy as the design
+    of every entry, removes the other copies and lists real entries. On the
+    `archive-post` page use `query: { inherit: true }` so the same design
+    serves the blog, categories and search.
+  - `bind_fields` on the `single-post` page puts the current post's title,
+    date, author, image and content into the design.
+  - `map` says where each field goes: `{ "title": "h3 a", "url": "a@href",
+    "image": "img@src", "date": ".post-date", "excerpt": "p" }`. Besides the
+    named fields it takes any Shilpi token in braces, for custom fields:
+    `{ "{post:meta:price}": ".price" }`.
+  - `dry_run: true` first, show the diff, then apply. Afterwards look at the
+    page with `wp_view_page` (Shilpi Connectors) or open its URL: text you
+    did not map is repeated unchanged on every entry.
 - Header or footer repeated on every page: `html_package_structure
   detect_chrome`, then `extract_chrome` with `dry_run: true`, show the owner,
   then apply. The block becomes one Shilpi template edited once; per-page

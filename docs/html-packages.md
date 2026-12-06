@@ -86,6 +86,25 @@ the bridge when the project already owns a complete form submission runtime.
 
 ## Dynamic and AI integrations
 
+### Sample content into live content
+
+`html_package_dynamic` (MCP) and `Shilpi_HTML_Studio_Dynamic` (PHP) rewrite a
+page's working copy with the theme's own dynamic syntax, so nothing new has to
+run when the page is served:
+
+- `detect` lists the repeated blocks on a page, each with a suggested map.
+- `bind_loop` turns one into a list: the first copy stays as the design of an
+  entry and gets `data-shilpi-loop`, the copies beside it are removed, and the
+  mapped elements receive tokens such as `{post:title}` and `{post:url}`.
+- `bind_fields` writes the current post's fields into a single-post design,
+  with `data-shilpi-post-content` for the post body.
+
+A map is `field => target`: `{ "title": "h3 a", "url": "a@href", "image":
+"img@src", "{post:meta:price}": ".price" }`. The uploaded file is untouched;
+`reset_to_source` or the receipt's rollback restores the static page.
+
+### Hooks
+
 Static content needs no variables. Keep dynamic work explicit and narrow. Three
 hooks allow an integration or AI-authored snippet to add only the behaviour it
 owns:

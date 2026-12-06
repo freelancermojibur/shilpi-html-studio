@@ -810,7 +810,7 @@ final class Shilpi_HTML_Studio_Service {
 
 		$name   = strtolower( wp_generate_password( 32, false, false ) ) . '.zip';
 		$target = $directory . '/' . $name;
-		if ( ! @rename( $file, $target ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- explicit fallback below.
+		if ( ! @rename( $file, $target ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename -- explicit fallback below.
 			copy( $file, $target );
 			wp_delete_file( $file );
 		}

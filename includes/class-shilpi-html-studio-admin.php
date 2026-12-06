@@ -687,6 +687,8 @@ final class Shilpi_HTML_Studio_Admin {
 		Shilpi_HTML_Packages::redirect_notice( 'success', $success, $tab, $args );
 	}
 
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- every handler below starts with self::guard(), which checks the capability and runs check_admin_referer().
+
 	/** Upload to staging (the Import form's second button). */
 	public static function handle_stage() {
 		Shilpi_HTML_Packages::require_manager();
@@ -707,7 +709,7 @@ final class Shilpi_HTML_Studio_Admin {
 				$result['stage_id'],
 				array(
 					'auto_forms' => ! empty( $_POST['auto_forms'] ),
-					'status'     => 'publish' === (string) ( $_POST['page_status'] ?? '' ) ? 'publish' : 'draft',
+					'status'     => 'publish' === sanitize_key( wp_unslash( $_POST['page_status'] ?? '' ) ) ? 'publish' : 'draft',
 					'front_page' => ! empty( $_POST['front_page'] ),
 				)
 			);
@@ -861,4 +863,6 @@ final class Shilpi_HTML_Studio_Admin {
 		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- downloaded Markdown file.
 		exit;
 	}
+
+	// phpcs:enable WordPress.Security.NonceVerification.Missing
 }

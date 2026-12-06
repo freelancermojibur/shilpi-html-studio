@@ -2,12 +2,13 @@
 Contributors: shilpibuilder
 Tags: html, static site, importer, visual builder
 Requires at least: 6.4
+Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Import a complete static HTML project, review it in private staging, and edit its pages visually or through AI, without ever editing the uploaded files.
+Import a static HTML project and edit its pages visually or through AI. The uploaded files are never changed.
 
 == Description ==
 
@@ -30,6 +31,11 @@ Only administrators with unfiltered HTML access can manage packages. Import only
 With the Shilpi MCP server switched on, connected AI assistants get seven tools (manage_html_packages, html_package_staging, html_package_audit, html_package_page, html_package_files, html_package_structure, html_package_dynamic) and the shilpi-html-studio skill. Set a project brief, locked files and elements, and the AI permission level for each package under Shilpi > HTML Studio > AI instructions.
 
 == Changelog ==
+
+= 1.4.1 =
+
+* Updates: the plugin now updates from the WordPress Plugins screen. It carried the Update URI header but nothing asked the update server.
+* Plugin Check clean-up: form input is unslashed and sanitised, the readme has "Tested up to" and a short description that fits, and the checks that do not apply to this plugin say why.
 
 = 1.4.0 =
 

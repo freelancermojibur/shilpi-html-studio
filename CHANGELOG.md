@@ -1,5 +1,17 @@
 # Shilpi HTML Studio changelog
 
+## 1.4.1
+
+- `Shilpi_HTML_Studio_Updater`: the update client the other Shilpi plugins
+  use. The `Update URI` header alone only told WordPress not to ask
+  WordPress.org; nothing asked shilpibuilder.com.
+- Plugin Check: `page_status` is unslashed and sanitised in both import
+  handlers; the readme gains `Tested up to` and a short description under 150
+  characters. Findings that do not apply (script tags written into the
+  package document the plugin serves itself, atomic `rename()`, streams
+  closed after extraction, route look-ups by meta, nonces verified in
+  `guard()`) are annotated with the reason.
+
 ## 1.4.0
 
 - Admin screen redesigned in the Shilpi palette (teal and marigold): cards are

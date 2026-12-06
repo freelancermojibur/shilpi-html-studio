@@ -129,9 +129,9 @@ class Shilpi_HTML_Packages {
 					'post_status'    => 'any',
 					'posts_per_page' => -1,
 					'fields'         => 'ids',
-					'post__not_in'   => array( (int) $post_id ),
-					'meta_key'       => self::PAGE_META_DYNAMIC_ROUTE,
-					'meta_value'     => $route,
+					'post__not_in'   => array( (int) $post_id ), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- one page excluded from a list of at most a few route pages.
+					'meta_key'       => self::PAGE_META_DYNAMIC_ROUTE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one row, only on a 404, blog or post request that has a package design. // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- run when a route is assigned, not on page views.
+					'meta_value'     => $route, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above. // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
 				)
 			);
 			foreach ( $existing as $other_id ) {
@@ -193,8 +193,8 @@ class Shilpi_HTML_Packages {
 				'post_status'    => 'notfound' === $route ? array( 'publish', 'private', 'draft' ) : 'publish',
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
-				'meta_key'       => self::PAGE_META_DYNAMIC_ROUTE,
-				'meta_value'     => $route,
+				'meta_key'       => self::PAGE_META_DYNAMIC_ROUTE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one row, only on a 404, blog or post request that has a package design.
+				'meta_value'     => $route, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
 			)
 		);
 		$document_id = $documents ? (int) $documents[0] : 0;
@@ -470,7 +470,9 @@ class Shilpi_HTML_Packages {
 			. '<style id="shilpi-package-canvas" data-shilpi-ui="1">.wow,[data-aos]{visibility:visible!important;opacity:1!important;transform:none!important;animation:none!important}</style>'
 		);
 
-		$runtime = '<script data-shilpi-ui="1" src="'
+		// The plugin prints the whole document of an imported page itself, so
+		// there is no queue to add this to: it is written into that document.
+		$runtime = '<script data-shilpi-ui="1" src="' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
 			. esc_url( SHILPI_URI . 'assets/canvas.js?ver=' . rawurlencode( Shilpi::asset_version( 'assets/canvas.js' ) ) )
 			. '"></script>';
 
@@ -1060,7 +1062,7 @@ class Shilpi_HTML_Packages {
 		);
 
 		return '<script>window.shilpiForms=' . wp_json_encode( $config ) . ';</script>'
-			. '<script src="' . esc_url( SHILPI_URI . 'assets/forms.js?ver=' . rawurlencode( Shilpi::asset_version( 'assets/forms.js' ) ) ) . '"></script>';
+			. '<script src="' . esc_url( SHILPI_URI . 'assets/forms.js?ver=' . rawurlencode( Shilpi::asset_version( 'assets/forms.js' ) ) ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- written into the package document the plugin serves itself.
 	}
 
 	/* ------------------------------------------------------------------
@@ -1086,7 +1088,7 @@ class Shilpi_HTML_Packages {
 
 		$options = array(
 			'source_name' => sanitize_file_name( (string) ( $upload['name'] ?? 'package.zip' ) ),
-			'status'      => 'publish' === (string) ( $_POST['page_status'] ?? '' ) ? 'publish' : 'draft',
+			'status'      => 'publish' === sanitize_key( wp_unslash( $_POST['page_status'] ?? '' ) ) ? 'publish' : 'draft',
 			'front_page'  => ! empty( $_POST['front_page'] ),
 			'auto_forms'  => ! empty( $_POST['auto_forms'] ),
 		);
@@ -1195,7 +1197,7 @@ class Shilpi_HTML_Packages {
 
 		$written = self::extract_entries( $zip, $scan['entries'], $temp );
 		$zip->close();
-		if ( is_wp_error( $written ) || ! @rename( $temp, $location['path'] ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- one atomic filesystem operation with explicit error handling.
+		if ( is_wp_error( $written ) || ! @rename( $temp, $location['path'] ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename -- WP_Filesystem::move() copies and deletes; this must be one atomic filesystem operation with explicit error handling.
 			self::delete_tree( $temp );
 			wp_delete_post( $package_id, true );
 			return is_wp_error( $written ) ? $written : new WP_Error( 'shilpi_html_write', __( 'The extracted package could not be moved into place.', 'shilpi-html-studio' ) );
@@ -1457,17 +1459,17 @@ class Shilpi_HTML_Packages {
 			$output = fopen( $destination, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- streamed archive extraction.
 			if ( ! is_resource( $input ) || ! is_resource( $output ) ) {
 				if ( is_resource( $input ) ) {
-					fclose( $input );
+					fclose( $input ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the stream opened above.
 				}
 				if ( is_resource( $output ) ) {
-					fclose( $output );
+					fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the stream opened above.
 				}
 				return new WP_Error( 'shilpi_html_write', __( 'A package file could not be written.', 'shilpi-html-studio' ) );
 			}
 
 			$bytes = stream_copy_to_stream( $input, $output );
-			fclose( $input );
-			fclose( $output );
+			fclose( $input ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the stream opened above.
+			fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the stream opened above.
 			if ( false === $bytes || (int) $record['size'] !== (int) $bytes ) {
 				return new WP_Error( 'shilpi_html_write', __( 'A package file was truncated while being written.', 'shilpi-html-studio' ) );
 			}

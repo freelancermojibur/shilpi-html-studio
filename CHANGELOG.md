@@ -1,5 +1,27 @@
 # Shilpi HTML Studio changelog
 
+## 1.3.0
+
+- Menus: `Shilpi_HTML_Studio_Dynamic::bind_menu()` and the MCP action
+  `html_package_dynamic bind_menu` bind a navigation list to a WordPress menu.
+  The first item of the list is the pattern for every menu item, a nested
+  list in the template is the pattern for sub-menus, and the class the
+  template used for the current page goes on the current item. Items are put
+  in when a page is served, so the files and the working copies do not change
+  and every page of the package follows. Without a menu, one is created from
+  the list's own links, with links to package pages stored as page items.
+  Only a `<ul>`, `<ol>` or an element whose children are all links can be
+  bound.
+- Header and footer: a package keeps its own unless the owner chooses the
+  site's Shilpi templates for it (`site_chrome`, or the Packages tab), or
+  picks a template for one page. Before, a site-wide default header silently
+  replaced the header of every imported design. Packages that existed on a
+  site with a default header or footer are marked to keep that behaviour.
+- Pagination: the map field `pagination` marks the element that holds the
+  template's page links; the theme prints WordPress's pagination there.
+- Packages tab: lines for the header and footer choice and for each bound
+  menu, each with its switch.
+
 ## 1.2.0
 
 - New MCP tool `html_package_dynamic` and `Shilpi_HTML_Studio_Dynamic`:

@@ -31,6 +31,8 @@ final class Shilpi_HTML_Studio_Admin {
 		'shilpi_html_skill_download'  => 'handle_skill_download',
 		'shilpi_html_release_chrome'  => 'handle_release_chrome',
 		'shilpi_html_disconnect_form' => 'handle_disconnect_form',
+		'shilpi_html_site_chrome'     => 'handle_site_chrome',
+		'shilpi_html_unbind_menu'     => 'handle_unbind_menu',
 	);
 
 	/** Register handlers. */
@@ -250,11 +252,32 @@ final class Shilpi_HTML_Studio_Admin {
 
 	/** Shared chrome and form bridges for one package. */
 	private static function render_structure( $package_id, array $summary ) {
-		if ( ! $summary['chrome'] && ! $summary['form_bridges'] ) {
-			return;
-		}
+		$site_chrome = ! empty( $summary['site_chrome'] );
+		$menus       = isset( $summary['menus'] ) ? (array) $summary['menus'] : array();
 		?>
 		<div class="shilpi-html-studio__structure">
+			<div class="shilpi-html-studio__line">
+				<?php echo esc_html( $site_chrome ? __( 'Header and footer: the site\'s Shilpi templates', 'shilpi-html-studio' ) : __( 'Header and footer: the package\'s own', 'shilpi-html-studio' ) ); ?>
+				<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" class="shilpi-html-studio__inline">
+					<?php self::form_fields( 'shilpi_html_site_chrome' ); ?>
+					<input type="hidden" name="package" value="<?php echo esc_attr( $package_id ); ?>"><input type="hidden" name="enabled" value="<?php echo esc_attr( $site_chrome ? '0' : '1' ); ?>">
+					<button class="button-link" type="submit"><?php echo esc_html( $site_chrome ? __( 'Use the package\'s own', 'shilpi-html-studio' ) : __( 'Use the site\'s', 'shilpi-html-studio' ) ); ?></button>
+				</form>
+			</div>
+			<?php foreach ( $menus as $binding ) : ?>
+				<?php $menu = wp_get_nav_menu_object( (int) $binding['menu'] ); ?>
+				<div class="shilpi-html-studio__line">
+					<?php echo esc_html( sprintf( /* translators: 1: selector, 2: menu name. */ __( 'Navigation %1$s → menu "%2$s"', 'shilpi-html-studio' ), $binding['selector'], $menu ? $menu->name : __( 'deleted', 'shilpi-html-studio' ) ) ); ?>
+					<?php if ( $menu ) : ?>
+						<a href="<?php echo esc_url( admin_url( 'nav-menus.php?action=edit&menu=' . (int) $menu->term_id ) ); ?>"><?php esc_html_e( 'Edit menu', 'shilpi-html-studio' ); ?></a>
+					<?php endif; ?>
+					<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" class="shilpi-html-studio__inline">
+						<?php self::form_fields( 'shilpi_html_unbind_menu' ); ?>
+						<input type="hidden" name="package" value="<?php echo esc_attr( $package_id ); ?>"><input type="hidden" name="selector" value="<?php echo esc_attr( $binding['selector'] ); ?>">
+						<button class="button-link" type="submit"><?php esc_html_e( 'Disconnect', 'shilpi-html-studio' ); ?></button>
+					</form>
+				</div>
+			<?php endforeach; ?>
 			<?php foreach ( $summary['chrome'] as $part => $config ) : ?>
 				<div class="shilpi-html-studio__line">
 					<?php echo esc_html( sprintf( /* translators: 1: part, 2: selector. */ __( 'Shared %1$s: %2$s → template', 'shilpi-html-studio' ), $part, $config['selector'] ) ); ?>
@@ -797,6 +820,27 @@ final class Shilpi_HTML_Studio_Admin {
 	public static function handle_release_chrome() {
 		self::guard();
 		self::done( Shilpi_HTML_Studio_Service::release_chrome( absint( $_POST['package'] ?? 0 ), sanitize_key( wp_unslash( $_POST['part'] ?? '' ) ) ), __( 'Pages show their own copy again.', 'shilpi-html-studio' ), 'packages' );
+	}
+
+	/** Choose whose header and footer a package shows. */
+	public static function handle_site_chrome() {
+		self::guard();
+		$enabled = ! empty( $_POST['enabled'] );
+		self::done(
+			Shilpi_HTML_Studio_Dynamic::set_site_chrome( absint( $_POST['package'] ?? 0 ), $enabled ),
+			$enabled ? __( 'Pages now show the site\'s header and footer.', 'shilpi-html-studio' ) : __( 'Pages show the package\'s own header and footer.', 'shilpi-html-studio' ),
+			'packages'
+		);
+	}
+
+	/** Stop a navigation list following a WordPress menu. */
+	public static function handle_unbind_menu() {
+		self::guard();
+		self::done(
+			Shilpi_HTML_Studio_Dynamic::unbind_menu( absint( $_POST['package'] ?? 0 ), sanitize_text_field( wp_unslash( $_POST['selector'] ?? '' ) ) ),
+			__( 'The navigation shows the template\'s own links again.', 'shilpi-html-studio' ),
+			'packages'
+		);
 	}
 
 	/** Remove a form bridge. */

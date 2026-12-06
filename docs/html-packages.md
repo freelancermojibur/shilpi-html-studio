@@ -103,6 +103,17 @@ A map is `field => target`: `{ "title": "h3 a", "url": "a@href", "image":
 "img@src", "{post:meta:price}": ".price" }`. The uploaded file is untouched;
 `reset_to_source` or the receipt's rollback restores the static page.
 
+### Navigation and the site's header
+
+`bind_menu` binds a navigation list (`nav ul`, `ul.navbar-nav`) to a WordPress
+menu. Nothing is rewritten: when a page is served, the list's first item is
+used as the pattern for each menu item and the template's own current-page
+class is applied. The owner then manages the links under Appearance → Menus.
+
+A package shows its own header and footer. `site_chrome` (or the switch on the
+Packages tab) replaces them with the site's default Shilpi header and footer
+templates, for a package that should match the rest of the site.
+
 ### Hooks
 
 Static content needs no variables. Keep dynamic work explicit and narrow. Three

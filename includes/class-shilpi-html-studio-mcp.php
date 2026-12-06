@@ -206,18 +206,22 @@ final class Shilpi_HTML_Studio_MCP {
 		$tools['html_package_dynamic'] = array(
 			'definition' => array(
 				'title'       => 'Make static parts of a package page dynamic',
-				'description' => "Turn sample content in an imported page into live WordPress content, without hand-editing the body.\n\nActions: detect (finds repeated blocks such as blog or product cards, with a suggested field map; on a single-post design also the fields of the post), bind_loop (selector of the repeated block: the first copy becomes the template for every entry, the other copies beside it are removed, and the block lists real entries), bind_fields (put the current post's fields into a single-post design).\n\nquery for bind_loop: { post_type, count, category, tag, orderby, order, offset } or { inherit: true } on the posts archive design, which then lists whatever WordPress is showing (blog, category, search).\n\nmap: field => where it goes inside the block. Fields: title, url, image, image_alt, date, excerpt, author, terms, content, or any Shilpi token in braces such as {post:meta:price} or {post:terms:genre}. A value is a selector (tag, .class, #id, spaces for \"inside\"), with @attribute for an attribute: { \"title\": \"h3 a\", \"url\": \"a@href\", \"image\": \"img@src\", \"date\": \".post-date\" }. Leave map out to use the suggested one. Always dry_run: true first and show the diff. Every write returns a receipt for rollback; the uploaded file is never changed.",
+				'description' => "Turn sample content in an imported page into live WordPress content, without hand-editing the body.\n\nActions: detect (finds repeated blocks such as blog or product cards, with a suggested field map; on a single-post design also the fields of the post), bind_loop (selector of the repeated block: the first copy becomes the template for every entry, the other copies beside it are removed, and the block lists real entries), bind_fields (put the current post's fields into a single-post design), bind_menu (package_id and the selector of a navigation list such as \"nav ul\": the list keeps its own markup and its current-page class, and shows a WordPress menu the owner edits under Appearance, Menus; without menu, one is created from the links already there), unbind_menu, site_chrome (package_id, enabled: whether the site's Shilpi header and footer replace the package's own; off for a new import).\n\nA map field pagination marks the element that holds the template's page links on the posts archive design; WordPress prints its real page links there.\n\nquery for bind_loop: { post_type, count, category, tag, orderby, order, offset } or { inherit: true } on the posts archive design, which then lists whatever WordPress is showing (blog, category, search).\n\nmap: field => where it goes inside the block. Fields: title, url, image, image_alt, date, excerpt, author, terms, content, or any Shilpi token in braces such as {post:meta:price} or {post:terms:genre}. A value is a selector (tag, .class, #id, spaces for \"inside\"), with @attribute for an attribute: { \"title\": \"h3 a\", \"url\": \"a@href\", \"image\": \"img@src\", \"date\": \".post-date\" }. Leave map out to use the suggested one. Always dry_run: true first and show the diff. Every write returns a receipt for rollback; the uploaded file is never changed.",
 				'inputSchema' => array(
 					'type'                 => 'object',
 					'properties'           => array(
-						'action'   => array( 'type' => 'string', 'enum' => array( 'detect', 'bind_loop', 'bind_fields' ) ),
-						'page_id'  => array( 'type' => 'integer' ),
+						'action'       => array( 'type' => 'string', 'enum' => array( 'detect', 'bind_loop', 'bind_fields', 'bind_menu', 'unbind_menu', 'site_chrome' ) ),
+						'page_id'      => array( 'type' => 'integer', 'description' => 'detect, bind_loop, bind_fields.' ),
+						'package_id'   => array( 'type' => 'integer', 'description' => 'bind_menu, unbind_menu, site_chrome.' ),
+						'menu'         => array( 'type' => 'string', 'description' => 'bind_menu: an existing WordPress menu (id, slug or name). Leave out to create one from the links already in the list.' ),
+						'active_class' => array( 'type' => 'string', 'description' => 'bind_menu: the class the template puts on the current item, when it cannot be read from the markup.' ),
+						'enabled'      => array( 'type' => 'boolean', 'description' => 'site_chrome: true to show the site\'s Shilpi header and footer instead of the package\'s own.' ),
 						'selector' => array( 'type' => 'string', 'description' => 'bind_loop: the repeated block, from detect.' ),
 						'query'    => array( 'type' => 'object', 'description' => 'bind_loop: what to list.' ),
 						'map'      => array( 'type' => 'object', 'description' => 'Field => target inside the block.' ),
 						'dry_run'  => array( 'type' => 'boolean', 'default' => false ),
 					),
-					'required'             => array( 'action', 'page_id' ),
+					'required'             => array( 'action' ),
 					'additionalProperties' => false,
 				),
 				'annotations' => self::annotations( false ),
@@ -249,6 +253,21 @@ final class Shilpi_HTML_Studio_MCP {
 				return Shilpi_HTML_Studio_Dynamic::bind_loop( $page_id, (string) ( $args['selector'] ?? '' ), isset( $args['query'] ) && is_array( $args['query'] ) ? $args['query'] : array(), $map, $options );
 			case 'bind_fields':
 				return Shilpi_HTML_Studio_Dynamic::bind_fields( $page_id, $map, $options );
+			case 'bind_menu':
+				return Shilpi_HTML_Studio_Dynamic::bind_menu(
+					absint( $args['package_id'] ?? 0 ),
+					(string) ( $args['selector'] ?? '' ),
+					(string) ( $args['menu'] ?? '' ),
+					$options + array( 'active_class' => (string) ( $args['active_class'] ?? '' ) )
+				);
+			case 'unbind_menu':
+				return Shilpi_HTML_Studio_Dynamic::unbind_menu( absint( $args['package_id'] ?? 0 ), (string) ( $args['selector'] ?? '' ), 'mcp' );
+			case 'site_chrome':
+				if ( ! isset( $args['enabled'] ) ) {
+					return new WP_Error( 'shilpi_html_action', 'Pass enabled: true or false.', array( 'status' => 400 ) );
+				}
+
+				return Shilpi_HTML_Studio_Dynamic::set_site_chrome( absint( $args['package_id'] ?? 0 ), ! empty( $args['enabled'] ), 'mcp' );
 		}
 
 		return new WP_Error( 'shilpi_html_action', 'Unknown action.', array( 'status' => 400 ) );

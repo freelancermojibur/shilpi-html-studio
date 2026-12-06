@@ -158,9 +158,23 @@ A direct `manage_html_packages import` is only for "import it exactly as is".
     "image": "img@src", "date": ".post-date", "excerpt": "p" }`. Besides the
     named fields it takes any Shilpi token in braces, for custom fields:
     `{ "{post:meta:price}": ".price" }`.
+  - On the `archive-post` page, map `pagination` to the element that holds
+    the template's page links (`{ "pagination": "nav.pagination" }`):
+    WordPress prints its real page links there.
   - `dry_run: true` first, show the diff, then apply. Afterwards look at the
     page with `wp_view_page` (Shilpi Connectors) or open its URL: text you
     did not map is repeated unchanged on every entry.
+- Navigation: `html_package_dynamic bind_menu` with `package_id` and the
+  selector of the list that holds the links (`nav ul`, `ul.navbar-nav`).
+  The list keeps the template's own markup and its current-page class, on
+  every page of the package, and shows a WordPress menu. Without `menu` a
+  menu is created from the links already there; tell the owner it is now
+  edited under Appearance → Menus. Do this instead of editing the links in
+  each page.
+- A package shows its own header and footer. `html_package_dynamic
+  site_chrome` with `enabled: true` replaces them with the site's Shilpi
+  header and footer templates; do that only when the owner wants the
+  package to match the rest of the site.
 - Header or footer repeated on every page: `html_package_structure
   detect_chrome`, then `extract_chrome` with `dry_run: true`, show the owner,
   then apply. The block becomes one Shilpi template edited once; per-page

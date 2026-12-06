@@ -351,6 +351,9 @@ class Shilpi_HTML_Packages {
 			$working = Shilpi_Renderer::instance()->expand_placeholders( $working );
 		}
 		if ( ! $canvas ) {
+			// Navigation lists the owner bound to WordPress menus.
+			$working = Shilpi_HTML_Studio_Dynamic::apply_menus( $working, $package_id );
+
 			/*
 			 * Restore source runtimes last. Placeholder expansion uses DOMDocument;
 			 * sending third-party JavaScript through an HTML parser can rewrite its
@@ -625,8 +628,20 @@ class Shilpi_HTML_Packages {
 			return $body;
 		}
 
-		$header_id = Shilpi_Templates::get_header_id( (int) $page_id );
-		$footer_id = Shilpi_Templates::get_footer_id( (int) $page_id );
+		/*
+		 * The package's own header and footer stay unless the owner chose the
+		 * site's for this package, or picked a template for this one page.
+		 */
+		$package_id = (int) get_post_meta( (int) $page_id, self::PAGE_META_PACKAGE, true );
+		$site_wide  = class_exists( 'Shilpi_HTML_Studio_Dynamic' ) && Shilpi_HTML_Studio_Dynamic::site_chrome( $package_id );
+		$chosen     = static function ( $meta_key ) use ( $page_id ) {
+			$value = get_post_meta( (int) $page_id, $meta_key, true );
+
+			return '' !== $value && null !== $value && false !== $value && (int) $value > 0;
+		};
+
+		$header_id = ( $site_wide || $chosen( Shilpi_Templates::META_HEADER_OVERRIDE ) ) ? Shilpi_Templates::get_header_id( (int) $page_id ) : 0;
+		$footer_id = ( $site_wide || $chosen( Shilpi_Templates::META_FOOTER_OVERRIDE ) ) ? Shilpi_Templates::get_footer_id( (int) $page_id ) : 0;
 
 		if ( $header_id ) {
 			self::$printed_templates[] = (int) $header_id;

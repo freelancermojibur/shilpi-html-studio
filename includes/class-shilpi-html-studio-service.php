@@ -92,6 +92,8 @@ final class Shilpi_HTML_Studio_Service {
 			'auto_forms'  => (bool) get_post_meta( $package_id, Shilpi_HTML_Packages::META_AUTO_FORMS, true ),
 			'overrides'   => array_keys( Shilpi_HTML_Studio_Store::overrides( $package_id ) ),
 			'chrome'      => Shilpi_HTML_Studio_Store::chrome( $package_id ),
+			'site_chrome' => Shilpi_HTML_Studio_Dynamic::site_chrome( $package_id ),
+			'menus'       => Shilpi_HTML_Studio_Dynamic::menus( $package_id ),
 			'form_bridges' => Shilpi_HTML_Studio_Store::form_bridges( $package_id ),
 			'imported'    => $package->post_date_gmt,
 			'ai'          => Shilpi_HTML_Studio_Store::ai_context( $package_id ),

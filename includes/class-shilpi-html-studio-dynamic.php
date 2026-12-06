@@ -39,7 +39,17 @@ final class Shilpi_HTML_Studio_Dynamic {
 		'author'    => '{post:author}',
 		'terms'     => '{post:terms}',
 		'content'   => '',
+		'pagination' => '',
 	);
+
+	/** Package meta: navigation lists bound to WordPress menus. */
+	const META_MENUS = '_shilpi_html_pack_menus';
+
+	/** Package meta: "yes" when the site's Shilpi header and footer replace the package's own. */
+	const META_SITE_CHROME = '_shilpi_html_pack_site_chrome';
+
+	/** Classes templates use to mark the current menu item. */
+	const ACTIVE_CLASSES = array( 'active', 'current', 'is-active', 'selected', 'current-menu-item', 'current_page_item', 'nav-active', 'is-current' );
 
 	/**
 	 * Find what on a page looks like a list of sample entries.
@@ -528,11 +538,11 @@ final class Shilpi_HTML_Studio_Dynamic {
 			// A link is usually repeated in a card (image, heading, "read
 			// more"): every one of them goes to the entry. Text goes in once.
 			foreach ( 'url' === $field ? $nodes : array( $nodes[0] ) as $node ) {
-				if ( 'content' === $field ) {
+				if ( 'content' === $field || 'pagination' === $field ) {
 					while ( $node->firstChild ) {
 						$node->removeChild( $node->firstChild );
 					}
-					$node->setAttribute( 'data-shilpi-post-content', '' );
+					$node->setAttribute( 'content' === $field ? 'data-shilpi-post-content' : 'data-shilpi-pagination', '' );
 					continue;
 				}
 
@@ -605,5 +615,632 @@ final class Shilpi_HTML_Studio_Dynamic {
 		}
 
 		return http_build_query( $parts, '', '&' );
+	}
+
+	/* ---------------------------------------------------------------------
+	 * The site's header and footer
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * Whether the site's Shilpi header and footer templates replace this
+	 * package's own.
+	 *
+	 * A package keeps its own header and footer unless the owner says
+	 * otherwise: a template is imported to look the way it was designed, and
+	 * a site that already has a default Shilpi header would otherwise swap
+	 * the design's header out without a word.
+	 *
+	 * @param int $package_id Package.
+	 * @return bool
+	 */
+	public static function site_chrome( $package_id ) {
+		return 'yes' === (string) get_post_meta( (int) $package_id, self::META_SITE_CHROME, true );
+	}
+
+	/**
+	 * Switch that choice.
+	 *
+	 * @param int    $package_id Package.
+	 * @param bool   $enabled    Use the site's header and footer.
+	 * @param string $via        admin|mcp.
+	 * @return array|WP_Error
+	 */
+	public static function set_site_chrome( $package_id, $enabled, $via = 'admin' ) {
+		$package = Shilpi_HTML_Studio_Store::package( $package_id );
+		if ( is_wp_error( $package ) ) {
+			return $package;
+		}
+
+		if ( 'mcp' === $via ) {
+			$allowed = Shilpi_HTML_Studio_Store::ai_allows( $package_id, 'edit' );
+			if ( is_wp_error( $allowed ) ) {
+				return $allowed;
+			}
+		}
+
+		$previous = (string) get_post_meta( $package_id, self::META_SITE_CHROME, true );
+		update_post_meta( $package_id, self::META_SITE_CHROME, $enabled ? 'yes' : 'no' );
+
+		$receipt = Shilpi_HTML_Studio_Store::record(
+			$package_id,
+			array(
+				'action'  => 'site_chrome',
+				'target'  => $enabled ? 'site header and footer' : 'package header and footer',
+				'via'     => $via,
+				'summary' => $enabled ? 'Pages now show the site\'s Shilpi header and footer instead of the package\'s own.' : 'Pages show the package\'s own header and footer.',
+			),
+			array(
+				'type'  => 'settings',
+				'key'   => self::META_SITE_CHROME,
+				'value' => '' !== $previous ? $previous : 'no',
+			)
+		);
+
+		$has_default = class_exists( 'Shilpi_Templates' ) && ( Shilpi_Templates::get_header_id( 0 ) || Shilpi_Templates::get_footer_id( 0 ) );
+
+		return array(
+			'site_chrome' => (bool) $enabled,
+			'receipt'     => $receipt['receipt'],
+			'note'        => $enabled && ! $has_default ? 'The site has no default Shilpi header or footer yet, so the pages still show their own. Set one with set_globals.' : '',
+		);
+	}
+
+	/**
+	 * Keep packages imported before this choice existed looking as they do.
+	 *
+	 * Until 1.3.0 a site-wide Shilpi header or footer always replaced a
+	 * package's own. A package that was live under that rule keeps it; only
+	 * packages imported from now on start with their own header and footer.
+	 *
+	 * @return void
+	 */
+	public static function upgrade() {
+		if ( version_compare( (string) get_option( 'shilpi_html_studio_version', '0' ), '1.3.0', '>=' ) ) {
+			return;
+		}
+
+		$has_default = class_exists( 'Shilpi_Templates' ) && ( Shilpi_Templates::get_header_id( 0 ) || Shilpi_Templates::get_footer_id( 0 ) );
+
+		foreach ( $has_default ? Shilpi_HTML_Studio_Store::packages() : array() as $package ) {
+			$package_id = is_object( $package ) ? (int) $package->ID : (int) $package;
+
+			if ( $package_id && '' === (string) get_post_meta( $package_id, self::META_SITE_CHROME, true ) ) {
+				update_post_meta( $package_id, self::META_SITE_CHROME, 'yes' );
+			}
+		}
+
+		update_option( 'shilpi_html_studio_version', SHILPI_HTML_STUDIO_VERSION, false );
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Menus
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * The navigation lists of a package that are bound to WordPress menus.
+	 *
+	 * @param int $package_id Package.
+	 * @return array[] Each: selector, menu (term id), active_class, active_on.
+	 */
+	public static function menus( $package_id ) {
+		$stored = get_post_meta( (int) $package_id, self::META_MENUS, true );
+
+		return is_array( $stored ) ? array_values( $stored ) : array();
+	}
+
+	/**
+	 * Bind a navigation list to a WordPress menu.
+	 *
+	 * The list keeps its own markup: its first item is the pattern for every
+	 * menu item, and the class the template used for the current page is put
+	 * on whichever item is current. Nothing in the page or the file changes;
+	 * the items are swapped when a page is served, so the owner edits the
+	 * menu under Appearance → Menus from then on.
+	 *
+	 * @param int    $package_id Package.
+	 * @param string $selector   The list, e.g. "nav.main-nav ul".
+	 * @param mixed  $menu       Menu id, slug or name; empty to create one from the list's own links.
+	 * @param array  $options    active_class, via, dry_run.
+	 * @return array|WP_Error
+	 */
+	public static function bind_menu( $package_id, $selector, $menu, array $options = array() ) {
+		$package = Shilpi_HTML_Studio_Store::package( $package_id );
+		if ( is_wp_error( $package ) ) {
+			return $package;
+		}
+
+		$via = (string) ( $options['via'] ?? 'admin' );
+		if ( 'mcp' === $via ) {
+			$allowed = Shilpi_HTML_Studio_Store::ai_allows( $package_id, 'edit' );
+			if ( is_wp_error( $allowed ) ) {
+				return $allowed;
+			}
+		}
+
+		$found   = null;
+		$matched = 0;
+
+		foreach ( Shilpi_HTML_Studio_Store::pages( $package_id ) as $file => $page_id ) {
+			$page = Shilpi_HTML_Studio_Service::page_get( (int) $page_id );
+			if ( is_wp_error( $page ) ) {
+				continue;
+			}
+
+			$doc = self::load( (string) $page['body'] );
+			if ( is_wp_error( $doc ) ) {
+				continue;
+			}
+
+			$xpath = new DOMXPath( $doc );
+			$nodes = self::query( $xpath, Shilpi_Sanitizer::body( $doc ), $selector );
+
+			if ( is_wp_error( $nodes ) ) {
+				return $nodes;
+			}
+
+			if ( $nodes ) {
+				++$matched;
+
+				if ( null === $found ) {
+					$found = array(
+						'file'  => (string) $file,
+						'list'  => $nodes[0],
+						'xpath' => $xpath,
+					);
+				}
+			}
+		}
+
+		if ( null === $found ) {
+			return new WP_Error( 'shilpi_html_dynamic', sprintf( 'No page of this package has an element matching "%s". Name the list that holds the links, for example "nav ul" or "ul.navbar-nav".', $selector ), array( 'status' => 404 ) );
+		}
+
+		// A list of links and nothing else: binding a section that happens to
+		// hold one button would replace its whole content with a menu.
+		$tag   = strtolower( $found['list']->nodeName );
+		$plain = true;
+
+		foreach ( $found['list']->childNodes as $child ) {
+			if ( XML_ELEMENT_NODE === $child->nodeType && 'a' !== strtolower( $child->nodeName ) ) {
+				$plain = false;
+			}
+		}
+
+		if ( ! in_array( $tag, array( 'ul', 'ol', 'menu' ), true ) && ! $plain ) {
+			return new WP_Error( 'shilpi_html_dynamic', sprintf( '"%1$s" is a <%2$s> with other content in it, not a list of links. Name the <ul> that holds the links, or the element whose children are only links.', $selector, $tag ), array( 'status' => 400 ) );
+		}
+
+		$items = self::read_links( $found['list'], $found['xpath'] );
+
+		if ( count( $items['links'] ) < 1 ) {
+			return new WP_Error( 'shilpi_html_dynamic', sprintf( '"%s" holds no links. Name the list itself, not a wrapper with other content.', $selector ), array( 'status' => 400 ) );
+		}
+
+		$active = isset( $options['active_class'] ) && '' !== trim( (string) $options['active_class'] )
+			? array(
+				'class' => sanitize_html_class( (string) $options['active_class'] ),
+				'on'    => $items['active']['on'] ? $items['active']['on'] : 'link',
+			)
+			: $items['active'];
+
+		$created = false;
+		$term    = null;
+
+		if ( '' !== trim( (string) $menu ) ) {
+			$term = wp_get_nav_menu_object( is_numeric( $menu ) ? (int) $menu : (string) $menu );
+
+			if ( ! $term ) {
+				return new WP_Error( 'shilpi_html_dynamic', sprintf( 'There is no WordPress menu called "%s". Leave menu out to create one from the links already in the list.', (string) $menu ), array( 'status' => 404 ) );
+			}
+		}
+
+		if ( ! empty( $options['dry_run'] ) ) {
+			return array(
+				'dry_run'       => true,
+				'selector'      => $selector,
+				'pages_matched' => $matched,
+				'links_found'   => $items['links'],
+				'active'        => $active,
+				'menu'          => $term ? $term->name : '(a new menu would be created from links_found)',
+			);
+		}
+
+		if ( ! $term ) {
+			$term = self::create_menu( $package_id, $package->post_title, $items['links'], $found['file'] );
+
+			if ( is_wp_error( $term ) ) {
+				return $term;
+			}
+
+			$created = true;
+		}
+
+		$previous = self::menus( $package_id );
+		$menus    = array_values(
+			array_filter(
+				$previous,
+				static function ( $existing ) use ( $selector ) {
+					return $existing['selector'] !== $selector;
+				}
+			)
+		);
+		$menus[]  = array(
+			'selector'     => $selector,
+			'menu'         => (int) $term->term_id,
+			'active_class' => (string) $active['class'],
+			'active_on'    => (string) $active['on'],
+		);
+
+		update_post_meta( $package_id, self::META_MENUS, $menus );
+
+		$receipt = Shilpi_HTML_Studio_Store::record(
+			$package_id,
+			array(
+				'action'  => 'bind_menu',
+				'target'  => $selector,
+				'via'     => $via,
+				'summary' => sprintf( 'The list %1$s on %2$d page(s) now shows the WordPress menu "%3$s".', $selector, $matched, $term->name ),
+			),
+			array(
+				'type'  => 'settings',
+				'key'   => self::META_MENUS,
+				'value' => $previous,
+			)
+		);
+
+		return array(
+			'bound'         => $selector,
+			'menu'          => array(
+				'id'      => (int) $term->term_id,
+				'name'    => $term->name,
+				'created' => $created,
+			),
+			'pages_matched' => $matched,
+			'active'        => $active,
+			'receipt'       => $receipt['receipt'],
+			'note'          => 'The owner now edits this navigation under Appearance → Menus; every page of the package follows. Check one page with wp_view_page. In Shilpi Builder the list still shows the template\'s own sample links.',
+		);
+	}
+
+	/**
+	 * Stop a list following a WordPress menu.
+	 *
+	 * @param int    $package_id Package.
+	 * @param string $selector   The list.
+	 * @param string $via        admin|mcp.
+	 * @return array|WP_Error
+	 */
+	public static function unbind_menu( $package_id, $selector, $via = 'admin' ) {
+		$package = Shilpi_HTML_Studio_Store::package( $package_id );
+		if ( is_wp_error( $package ) ) {
+			return $package;
+		}
+
+		if ( 'mcp' === $via ) {
+			$allowed = Shilpi_HTML_Studio_Store::ai_allows( $package_id, 'edit' );
+			if ( is_wp_error( $allowed ) ) {
+				return $allowed;
+			}
+		}
+
+		$previous = self::menus( $package_id );
+		$menus    = array_values(
+			array_filter(
+				$previous,
+				static function ( $existing ) use ( $selector ) {
+					return $existing['selector'] !== $selector;
+				}
+			)
+		);
+
+		if ( count( $menus ) === count( $previous ) ) {
+			return new WP_Error( 'shilpi_html_dynamic', 'No list with that selector is bound to a menu.', array( 'status' => 404 ) );
+		}
+
+		update_post_meta( $package_id, self::META_MENUS, $menus );
+
+		$receipt = Shilpi_HTML_Studio_Store::record(
+			$package_id,
+			array(
+				'action'  => 'unbind_menu',
+				'target'  => $selector,
+				'via'     => $via,
+				'summary' => sprintf( 'The list %s shows the template\'s own links again. The WordPress menu was kept.', $selector ),
+			),
+			array(
+				'type'  => 'settings',
+				'key'   => self::META_MENUS,
+				'value' => $previous,
+			)
+		);
+
+		return array(
+			'unbound' => $selector,
+			'receipt' => $receipt['receipt'],
+		);
+	}
+
+	/**
+	 * The items of a list: its links, and how it marks the current one.
+	 *
+	 * @param DOMElement $list  The list.
+	 * @param DOMXPath   $xpath XPath.
+	 * @return array{links:array,active:array}
+	 */
+	private static function read_links( $list, DOMXPath $xpath ) {
+		$links  = array();
+		$active = array(
+			'class' => '',
+			'on'    => '',
+		);
+
+		foreach ( $list->childNodes as $child ) {
+			if ( XML_ELEMENT_NODE !== $child->nodeType ) {
+				continue;
+			}
+
+			$link = 'a' === strtolower( $child->nodeName ) ? $child : $xpath->query( './/a[@href]', $child )->item( 0 );
+			if ( ! $link ) {
+				continue;
+			}
+
+			foreach ( array( 'item' => $child, 'link' => $link ) as $where => $node ) {
+				foreach ( preg_split( '/\s+/', trim( (string) $node->getAttribute( 'class' ) ), -1, PREG_SPLIT_NO_EMPTY ) as $class ) {
+					if ( '' === $active['class'] && in_array( strtolower( $class ), self::ACTIVE_CLASSES, true ) ) {
+						$active = array(
+							'class' => $class,
+							'on'    => $child->isSameNode( $link ) ? 'link' : $where,
+						);
+					}
+				}
+			}
+
+			$links[] = array(
+				'label' => trim( (string) preg_replace( '/\s+/', ' ', (string) $link->textContent ) ),
+				'href'  => (string) $link->getAttribute( 'href' ),
+			);
+		}
+
+		return array(
+			'links'  => $links,
+			'active' => $active,
+		);
+	}
+
+	/**
+	 * Create a WordPress menu from a list's own links.
+	 *
+	 * @param int    $package_id Package.
+	 * @param string $title      Package title.
+	 * @param array  $links      label, href.
+	 * @param string $file       The page file the links were read from.
+	 * @return WP_Term|WP_Error
+	 */
+	private static function create_menu( $package_id, $title, array $links, $file ) {
+		$name = trim( (string) $title ) . ' menu';
+
+		for ( $n = 2; wp_get_nav_menu_object( $name ); $n++ ) {
+			$name = trim( (string) $title ) . ' menu ' . $n;
+		}
+
+		$menu_id = wp_create_nav_menu( $name );
+		if ( is_wp_error( $menu_id ) ) {
+			return $menu_id;
+		}
+
+		$pages = Shilpi_HTML_Studio_Store::pages( $package_id );
+
+		foreach ( $links as $at => $link ) {
+			$url     = Shilpi_HTML_Packages::resolve_page_href( $link['href'], $file, $pages );
+			$page_id = $url ? url_to_postid( $url ) : 0;
+
+			// A link to a page of the package follows that page if its address
+			// changes; anything else is kept as the address it was.
+			$item = $page_id
+				? array(
+					'menu-item-object-id' => $page_id,
+					'menu-item-object'    => get_post_type( $page_id ),
+					'menu-item-type'      => 'post_type',
+				)
+				: array(
+					'menu-item-url'  => '' !== $url ? $url : esc_url_raw( $link['href'] ),
+					'menu-item-type' => 'custom',
+				);
+
+			wp_update_nav_menu_item(
+				$menu_id,
+				0,
+				$item + array(
+					'menu-item-title'    => '' !== $link['label'] ? $link['label'] : $link['href'],
+					'menu-item-position' => $at + 1,
+					'menu-item-status'   => 'publish',
+				)
+			);
+		}
+
+		return wp_get_nav_menu_object( $menu_id );
+	}
+
+	/**
+	 * Put the bound menus into a page body as it is served.
+	 *
+	 * @param string $body       Page body.
+	 * @param int    $package_id Package.
+	 * @return string
+	 */
+	public static function apply_menus( $body, $package_id ) {
+		$menus = self::menus( $package_id );
+
+		if ( ! $menus || ! class_exists( 'Shilpi_Sanitizer' ) ) {
+			return (string) $body;
+		}
+
+		$doc = self::load( (string) $body );
+		if ( is_wp_error( $doc ) ) {
+			return (string) $body;
+		}
+
+		$root    = Shilpi_Sanitizer::body( $doc );
+		$xpath   = new DOMXPath( $doc );
+		$changed = false;
+
+		foreach ( $menus as $binding ) {
+			$lists = self::query( $xpath, $root, (string) $binding['selector'] );
+			$items = wp_get_nav_menu_items( (int) $binding['menu'] );
+
+			if ( is_wp_error( $lists ) || ! $lists || ! is_array( $items ) || ! $items ) {
+				// A deleted or empty menu leaves the template's own links in place.
+				continue;
+			}
+
+			if ( function_exists( '_wp_menu_item_classes_by_context' ) ) {
+				_wp_menu_item_classes_by_context( $items );
+			}
+
+			$children = array();
+			foreach ( $items as $item ) {
+				$children[ (int) $item->menu_item_parent ][] = $item;
+			}
+
+			foreach ( $lists as $list ) {
+				$pattern = null;
+				$sublist = null;
+
+				foreach ( $list->childNodes as $child ) {
+					if ( XML_ELEMENT_NODE === $child->nodeType ) {
+						if ( null === $pattern ) {
+							$pattern = $child->cloneNode( true );
+						}
+
+						if ( null === $sublist ) {
+							$nested  = $xpath->query( './/ul|.//ol', $child )->item( 0 );
+							$sublist = $nested ? $nested->cloneNode( false ) : null;
+						}
+					}
+				}
+
+				if ( ! $pattern ) {
+					continue;
+				}
+
+				// The pattern is one plain item: no dropdown of its own, not current.
+				foreach ( iterator_to_array( $xpath->query( './/ul|.//ol', $pattern ) ) as $nested ) {
+					$nested->parentNode->removeChild( $nested );
+				}
+				self::strip_active( $pattern, $xpath );
+
+				while ( $list->firstChild ) {
+					$list->removeChild( $list->firstChild );
+				}
+
+				self::fill_list( $list, $pattern, $sublist, $children, 0, $binding, $xpath, 0 );
+				$changed = true;
+			}
+		}
+
+		return $changed ? Shilpi_Sanitizer::inner_html( $root ) : (string) $body;
+	}
+
+	/**
+	 * Remove the "current" classes from an item pattern.
+	 *
+	 * @param DOMElement $pattern Item.
+	 * @param DOMXPath   $xpath   XPath.
+	 * @return void
+	 */
+	private static function strip_active( $pattern, DOMXPath $xpath ) {
+		$nodes   = iterator_to_array( $xpath->query( './/*[@class]', $pattern ) );
+		$nodes[] = $pattern;
+
+		foreach ( $nodes as $node ) {
+			$kept = array();
+
+			foreach ( preg_split( '/\s+/', trim( (string) $node->getAttribute( 'class' ) ), -1, PREG_SPLIT_NO_EMPTY ) as $class ) {
+				if ( ! in_array( strtolower( $class ), self::ACTIVE_CLASSES, true ) ) {
+					$kept[] = $class;
+				}
+			}
+
+			if ( $kept ) {
+				$node->setAttribute( 'class', implode( ' ', $kept ) );
+			} elseif ( $node->hasAttribute( 'class' ) ) {
+				$node->removeAttribute( 'class' );
+			}
+
+			$node->removeAttribute( 'aria-current' );
+		}
+	}
+
+	/**
+	 * Add the items of one level of a menu to a list.
+	 *
+	 * @param DOMElement      $list     Where the items go.
+	 * @param DOMElement      $pattern  One item of the template.
+	 * @param DOMElement|null $sublist  The template's own nested list, empty, if it had one.
+	 * @param array           $children Menu items by parent id.
+	 * @param int             $parent   Parent menu item id.
+	 * @param array           $binding  Binding.
+	 * @param DOMXPath        $xpath    XPath.
+	 * @param int             $depth    Current depth.
+	 * @return void
+	 */
+	private static function fill_list( $list, $pattern, $sublist, array $children, $parent, array $binding, DOMXPath $xpath, $depth ) {
+		if ( empty( $children[ $parent ] ) || $depth > 3 ) {
+			return;
+		}
+
+		foreach ( $children[ $parent ] as $item ) {
+			$node = $pattern->cloneNode( true );
+			$link = 'a' === strtolower( $node->nodeName ) ? $node : $xpath->query( './/a', $node )->item( 0 );
+
+			if ( $link ) {
+				$link->setAttribute( 'href', (string) $item->url );
+
+				if ( ! empty( $item->target ) ) {
+					$link->setAttribute( 'target', (string) $item->target );
+				} else {
+					$link->removeAttribute( 'target' );
+				}
+
+				// Keep an icon or a caret inside the link: only the words change.
+				$text = null;
+				foreach ( $xpath->query( './/text()[normalize-space()]', $link ) as $candidate ) {
+					$text = $candidate;
+					break;
+				}
+
+				$label = html_entity_decode( wp_strip_all_tags( (string) $item->title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+				if ( $text ) {
+					$text->nodeValue = $label;
+				} else {
+					$link->appendChild( $link->ownerDocument->createTextNode( $label ) );
+				}
+			}
+
+			$current = ! empty( $item->current ) || ! empty( $item->current_item_ancestor ) || ! empty( $item->current_item_parent );
+
+			if ( $current && '' !== (string) $binding['active_class'] ) {
+				$holder = 'item' === $binding['active_on'] || ! $link ? $node : $link;
+				$holder->setAttribute( 'class', trim( $holder->getAttribute( 'class' ) . ' ' . $binding['active_class'] ) );
+			}
+
+			if ( ! empty( $item->current ) && $link ) {
+				$link->setAttribute( 'aria-current', 'page' );
+			}
+
+			$list->appendChild( $node );
+
+			if ( ! empty( $children[ (int) $item->ID ] ) && 'a' !== strtolower( $node->nodeName ) ) {
+				$inner = $sublist ? $sublist->cloneNode( false ) : $list->ownerDocument->createElement( 'ul' );
+
+				if ( ! $sublist ) {
+					$inner->setAttribute( 'class', 'sub-menu' );
+				}
+
+				$node->appendChild( $inner );
+				self::fill_list( $inner, $pattern, $sublist, $children, (int) $item->ID, $binding, $xpath, $depth + 1 );
+			}
+		}
 	}
 }

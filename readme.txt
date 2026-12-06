@@ -3,7 +3,7 @@ Contributors: shilpibuilder
 Tags: html, static site, importer, visual builder
 Requires at least: 6.4
 Requires PHP: 8.0
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,13 @@ Only administrators with unfiltered HTML access can manage packages. Import only
 With the Shilpi MCP server switched on, connected AI assistants get seven tools (manage_html_packages, html_package_staging, html_package_audit, html_package_page, html_package_files, html_package_structure, html_package_dynamic) and the shilpi-html-studio skill. Set a project brief, locked files and elements, and the AI permission level for each package under Shilpi > HTML Studio > AI instructions.
 
 == Changelog ==
+
+= 1.3.0 =
+
+* Menus: a template's navigation can follow a WordPress menu. The list keeps its own markup and its current-page class on every page of the package; the owner edits the links under Appearance > Menus. A menu can be created from the links already in the template.
+* Header and footer: a newly imported package now keeps its own header and footer even when the site has a default Shilpi header. Choose the site's instead per package, on the Packages tab or through the AI tool. Packages imported earlier on a site with a default header keep showing it.
+* Pagination: the template's page links on the posts archive design can be replaced by WordPress's real ones.
+* AI tool `html_package_dynamic`: new actions bind_menu, unbind_menu and site_chrome, and a `pagination` field.
 
 = 1.2.0 =
 
